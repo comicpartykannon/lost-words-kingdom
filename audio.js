@@ -79,6 +79,7 @@ const FX = {
   bloom(t) { [60, 67, 72, 76, 79, 84, 88, 91].forEach((m, i) => box(sfxBus, m, t + i * .035, .3, 2.6)); noise(t, 1.3, .2, 5200, .4, 700); tone(sfxBus, 90, t, .5, .5, 'sine', 45); },
   clink(t) { [[2090, .2], [3140, .12], [4710, .07]].forEach(([f, v]) => tone(sfxBus, f, t, .5, v)); tone(sfxBus, 170, t, .1, .24, 'sine', 90); },
   step(t) { noise(t, .07, .07, 520, .8, 260); tone(sfxBus, 120, t, .05, .06, 'sine', 80); },
+  gust(t) { noise(t, .75, .2, 420, .6, 2600); noise(t + .1, .5, .07, 3200, .5, 6000); [88, 84, 81].forEach((m, i) => box(sfxBus, m, t + .05 + i * .07, .07, .7)); },
   veil(t) { noise(t, 1.3, .12, 260, .5, 1500); [67, 71, 74, 79].forEach((m, i) => box(sfxBus, m, t + .12 + i * .09, .1, 1.2)); },
   petal(t) { [76, 79, 83, 86, 88, 91].forEach((m, i) => box(sfxBus, m, t + i * .11, .2, 1.8)); noise(t, 1.6, .09, 900, .5, 4200); },
   page(t) { noise(t, .22, .22, 1500, .6, 4200); noise(t + .1, .16, .12, 700, .7, 300); },

@@ -14,8 +14,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <link rel="icon" href="data:,">
 <style>
-@font-face{font-family:Huninn;src:url(art/huninn.woff2) format("woff2");font-display:swap}
-@font-face{font-family:Caprasimo;src:url(art/caprasimo.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Huninn;src:url(art/huninn.woff2?v=20261225) format("woff2");font-display:swap}
+@font-face{font-family:Caprasimo;src:url(art/caprasimo.woff2?v=20261225) format("woff2");font-display:swap}
 :root{--paper:#F4E3C3;--plum:#5B4468;--deep:#36263f;--mint:#8FB8A8;--moss:#4f7566;--ink:#4b2d28;--pink:#e58a86;--thread:#b98d55;
   --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
@@ -36,7 +36,7 @@ canvas{display:block;width:100%;height:100%}
 <div id="stage"><canvas id="c" aria-label="遊戲畫面：小拼字師與墨墨"></canvas></div>
 
 <style>
-#hud,#panel,#logo p,#under{zoom:var(--z,1)}
+#hud,#panel,#logo p,#under,#clue{zoom:var(--z,1)}
 #hud{position:fixed;top:calc(12px + var(--st));left:calc(14px + var(--sl));right:calc(14px + var(--sr));display:flex;align-items:center;gap:10px;pointer-events:none;transition:opacity .4s}
 #hud>*{pointer-events:auto}
 .felt{background:var(--paper) url(art/paper.webp);box-shadow:0 3px 0 #d3b98c,0 6px 14px #2a1c3055}
@@ -64,13 +64,48 @@ canvas{display:block;width:100%;height:100%}
 .slot i{opacity:0}
 .slot.show i{opacity:1;filter:saturate(.34) brightness(1.02) drop-shadow(0 3px 3px #2a1c3055)}
 .slot.lit i{opacity:1;filter:brightness(1.12) saturate(1.15) drop-shadow(0 0 5px #ffd982) drop-shadow(0 0 13px #ffb84d)}
-.slot.pop{animation:pop .34s}
-@keyframes pop{35%{transform:scale(1.28) rotate(-5deg)}70%{transform:scale(.94)}}
+.slot s{position:absolute;inset:0;pointer-events:none}
+.slot s::before,.slot s::after{content:"";position:absolute;opacity:0}
+.slot s::before{inset:2%;border-radius:38%;border:calc(var(--s)*.07) solid #fff0c4}
+.slot s::after{left:50%;top:50%;width:calc(var(--s)*.1);height:calc(var(--s)*.1);margin:calc(var(--s)*-.05);border-radius:44%;color:#e9a24a;background:currentColor;box-shadow:0 calc(var(--s)*-.62) #ffd982,calc(var(--s)*.46) calc(var(--s)*-.42),calc(var(--s)*.64) calc(var(--s)*.02) #fff0c4,calc(var(--s)*.44) calc(var(--s)*.46),0 calc(var(--s)*.6) #ffd982,calc(var(--s)*-.46) calc(var(--s)*.42),calc(var(--s)*-.64) 0 #fff0c4,calc(var(--s)*-.42) calc(var(--s)*-.46)}
+.slot.pop{animation:pop .46s cubic-bezier(.3,.7,.3,1);z-index:2}
+.slot.pop i{animation:flip .46s}
+.slot.pop s::before{animation:ring .5s ease-out}
+.slot.pop s::after{animation:crumbs .56s cubic-bezier(.1,.7,.4,1)}
+.hot .slot.pop s::after{animation-name:crumbs2}
+@keyframes pop{0%{transform:scale(1.12,.8) translateY(10%)}30%{transform:scale(1.16,1.34) translateY(-20%) rotate(-5deg)}58%{transform:scale(1.2,.84) translateY(4%)}78%{transform:scale(.95,1.07)}}
+@keyframes flip{0%{transform:perspective(300px) rotateY(180deg);filter:brightness(2.4) saturate(.4)}55%{transform:perspective(300px) rotateY(0);filter:brightness(2) drop-shadow(0 0 16px #fff0c4)}}
+@keyframes ring{0%{opacity:0;transform:scale(.7)}25%{opacity:1}100%{opacity:0;transform:scale(1.75)}}
+@keyframes crumbs{0%{opacity:0;transform:scale(.3)}25%{opacity:1}65%{opacity:1}100%{opacity:0;transform:scale(1.35) rotate(26deg) translateY(12%)}}
+@keyframes crumbs2{0%{opacity:0;transform:scale(.3)}25%{opacity:1}65%{opacity:1}100%{opacity:0;transform:scale(1.9) rotate(64deg)}}
+.slot.tick{animation:tick .3s .1s}.slot.tock{animation:tick .3s .17s}
+@keyframes tick{40%{transform:translateY(-8%) rotate(3deg)}75%{transform:translateY(2%)}}
+.slot.wave{animation:wave .52s calc(var(--i)*55ms) cubic-bezier(.3,.7,.3,1)}
+@keyframes wave{30%{transform:translateY(-26%) scale(1.1);filter:brightness(1.35)}62%{transform:translateY(4%) scale(1.06,.92)}82%{transform:translateY(-4%)}}
+.slot.peek i{opacity:1;filter:brightness(1.15) saturate(.7) drop-shadow(0 0 9px #fff6df)}
+.slot.blow i{animation:blow .62s calc(var(--i)*36ms) ease-in backwards}
+@keyframes blow{0%{opacity:1;transform:none;filter:brightness(1.15) saturate(.7)}22%{transform:translate(-7%,3%) rotate(-7deg)}100%{opacity:0;transform:translate(130%,-95%) rotate(74deg) scale(.55);filter:brightness(1.3) saturate(.4)}}
+.slot.ghost i{opacity:.62;filter:brightness(1.35) saturate(.6);animation:ghost 1s ease-in-out infinite}
+@keyframes ghost{50%{opacity:.95;transform:scale(1.05)}}
 .slot.nudge{animation:nudge .25s}
 @keyframes nudge{30%{transform:translateX(-4px)}70%{transform:translateX(4px)}}
 .slot.now{animation:bob 1s ease-in-out infinite}
 .slot.now::after{content:"";position:absolute;inset:-4%;border-radius:36%;border:3px solid #fff6df;box-shadow:0 0 12px #ffb84d,inset 0 0 10px #ffb84d99}
 @keyframes bob{50%{transform:translateY(-5px)}}
+#clue{display:flex;align-items:center;gap:11px;min-height:58px;padding:3px 20px 3px 5px;border-radius:30px;background:var(--paper) url(art/paper.webp);box-shadow:0 3px 0 #d3b98c,0 6px 14px #2a1c3055;color:var(--ink)}
+#word:not(.off-stage) #ear,#word:not(.off-stage) .ck{pointer-events:auto}
+#ear{display:flex;align-items:center;gap:7px;height:52px;padding:0 9px 0 9px;border-radius:26px;background:var(--plum);color:#fff3dc;flex:none}
+#ear svg{width:30px;height:30px;fill:currentColor;flex:none}
+#ear span{width:50px;height:50px;margin-left:-8px;border-radius:50%;background:#f7ead0;box-shadow:0 0 0 2px #f1e3c4;display:grid;place-items:center}#ear .pic{width:46px;height:46px}#ear .item{width:36px;height:36px;transition:filter .5s}
+#ear:active{transform:translateY(2px)}#ear.ping svg{animation:tick .35s}
+.who:not(.told) #ear .item{filter:brightness(0) opacity(.42)}
+#tag{background:none!important;font-weight:400;font-size:18px;white-space:nowrap;color:#7b5a50;padding-right:2px}
+.told #tag{font-size:27px;color:var(--ink)}
+#tag.pop{animation:tag .5s cubic-bezier(.3,.7,.3,1)}
+@keyframes tag{0%{transform:scale(.3);opacity:0}45%{transform:scale(1.28);opacity:1}72%{transform:scale(.94)}}
+.l #clue{zoom:calc(var(--z,1)*1.22)}@media(max-height:480px){.l #clue{zoom:.86}}
+@media(max-height:700px){.p #word{flex-flow:row wrap;justify-content:center;gap:7px 10px}.p #slots{margin:0 12px}.p #clue{zoom:.8}.p #under{flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;height:46px;zoom:.86}}
+#clue #cookies{margin-right:-12px}
 #under{display:flex;align-items:center;gap:10px;height:30px}
 #pips{display:flex;gap:5px;padding:5px 9px;border-radius:14px;background:#36263f99}
 #pips i{width:11px;height:11px;border-radius:50% 0;background:#f4e3c344;transform:rotate(45deg);transition:.4s}
@@ -133,7 +168,7 @@ body[data-v=talk] #pins,body[data-v=tiers] #pins{opacity:0;visibility:hidden}
 </div>
 <button id="momobtn" aria-label="和墨墨說話"><div class="momo"><i></i></div><span id="owed" hidden></span></button>
 <p id="toast" class="felt" role="status"></p>
-<div id="word" class="off-stage"><div id="slots"></div><div id="under"><div id="pips" role="img" aria-label="想起名字的進度"><i></i><i></i><i></i></div><div id="combo"></div></div></div>
+<div id="word" class="off-stage"><div id="slots"></div><div id="clue"><button id="ear" aria-label="再聽一次"></button><b id="tag" aria-live="polite"></b></div><div id="under"><div id="pips" role="img" aria-label="想起名字的進度"><i></i><i></i><i></i></div><div id="combo"></div></div></div>
 
 <style>
 #logo{position:fixed;left:0;right:0;text-align:center;pointer-events:none;transition:opacity .5s,transform .5s}
@@ -439,6 +474,6 @@ h2{font-size:24px;font-weight:400;color:var(--plum);line-height:1.25}
   <div id="fcard"><div id="qa"></div><button class="alt" id="give"></button></div>
 </section>
 <div id="load"><p id="msg">森林正在醒來…</p><progress id="bar"></progress></div>
-<script type="module" src="game.js"></script>
+<script type="module" src="game.js?v=20261225"></script>
 </body>
 </html>

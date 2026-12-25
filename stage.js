@@ -1,6 +1,6 @@
 // 戰鬥舞台：同一座森林，換上不同地點的怪物、地標、光線與天氣。
-import { T, PW, PH, Y, lerp, clamp, R, MIST, NOISE, ease, timeline, createWorld, DOT, STAR, WOOL, CRUMB, LEAF, BUBBLE, STEAM, RING, PAGE, RAIN, PETAL, GOLD, CREAM, LILAC, MINT } from './engine.js';
-import { PLACES, HERO_FACES } from './content.js';
+import { T, PW, PH, Y, lerp, clamp, R, MIST, NOISE, ease, timeline, createWorld, DOT, STAR, WOOL, CRUMB, LEAF, BUBBLE, STEAM, RING, PAGE, RAIN, PETAL, GOLD, CREAM, LILAC, MINT } from './engine.js?v=20261225';
+import { PLACES, HERO_FACES } from './content.js?v=20261225';
 
 export const POSE = { idle: 0, walk: 1, run: 2, cast: 3, cheer: 4, hide: 5 };
 const NAMES = Object.keys(POSE), TIP = [[.909, .569], [.882, .54], [.90, .59], [.966, .684], [.955, .823], [.886, .37]], ROW = [0, 1, 2, 3, -1, 4];

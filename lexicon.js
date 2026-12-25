@@ -1,7 +1,7 @@
 // 單字與記憶：存檔、每個字學到哪裡、什麼時候該複習。
-import { PLACES, ORDERS } from './content.js';
-import { WORDS, TIERS } from './words.js';
-import * as A from './audio.js';
+import { PLACES, ORDERS } from './content.js?v=20261225';
+import { WORDS, TIERS } from './words.js?v=20261225';
+import * as A from './audio.js?v=20261225';
 
 const KEY = 'lostwords.v1', MIN = 6e4, DAY = 864e5;
 export const GAP = [10 * MIN, DAY, 3 * DAY, 7 * DAY, 16 * DAY, 35 * DAY];   // 每答對一次，隔更久才再問
@@ -18,7 +18,7 @@ const byWord = new Map(ENTRIES.map(e => [e.w, e])); export const entry = w => by
 
 // ---------- 存檔（只在這台裝置）
 // words[字] = { m: 0 沒看過 1 看過 2 會補字 3 會自己拼, s: 複習階段, t: 上次遇到的時間 }
-export const save = { level: 'auto', tier: 1, open: 1, music: true, sfx: true, words: {}, rescued: {}, at: null, finale: {}, ...(() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })() };
+export const save = { level: 'auto', tier: 1, open: 1, music: true, sfx: true, words: {}, rescued: {}, at: null, finale: {}, recall: { n: 0, ok: 0, own: 0 }, ...(() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })() };
 if (Array.isArray(save.rescued)) {                    // 舊版進度：單一難度，全部算初階
   if (save.rescued.includes('teacup')) { save.rescued = ['tea']; save.words = { TEACUP: { m: 3 }, HOP: { m: 1 } }; }
   save.finale = save.finale === true ? { 1: true } : {}; save.rescued = { 1: save.rescued };
@@ -40,8 +40,11 @@ export const weak = () => met().sort((a, b) => (save.words[a.w].s || 0) - (save.
 export function when(w) { const d = dueAt(w) - now(); return d <= 0 ? '現在就可以複習' : d < 60 * MIN ? `${Math.ceil(d / MIN)} 分鐘後複習` : d < DAY ? '今天晚一點複習' : `${Math.round(d / DAY)} 天後複習`; }
 // 戰鬥中拼完一個字
 export function learned(w, m, clean) { const k = know(w), first = !k.m; if (first) { k.s = 0; k.t = now(); } else if (m >= 3 && isDue(w)) { k.s = clean ? Math.min((k.s || 0) + 1, GAP.length - 1) : k.s || 0; k.t = now(); } k.m = Math.max(k.m, m); store(); }
+// 好玩 KPI「隔天還記得」：離上次遇到至少睡過一晚的字，只算第一次作答。n 問了幾個、ok 答對幾個、own 整個字自己拼對幾個
+const NIGHT = 16 * 60 * MIN; export const recall = () => save.recall;
+function remember(w, ok, m) { const k = save.words[w]; if (!k?.t || !isDue(w) || now() - k.t < NIGHT) return; const r = save.recall; r.n++; if (ok) { r.ok++; if (m >= 3) r.own++; } }
 // 餵墨墨：答對往後延，答錯退一步，十分鐘後再問。還沒到時間的練習不會把間隔拉長
-export function fed(w, ok, m) { const k = know(w), was = isDue(w) || !k.m; if (ok) { if (was) { k.s = Math.min((k.s || 0) + 1, GAP.length - 1); k.t = now(); } k.m = Math.max(k.m, m); } else { k.s = Math.max(0, Math.min(k.s || 0, 3) - 2); k.t = now(); k.m = Math.max(1, k.m); } store(); }
+export function fed(w, ok, m) { remember(w, ok, m); const k = know(w), was = isDue(w) || !k.m; if (ok) { if (was) { k.s = Math.min((k.s || 0) + 1, GAP.length - 1); k.t = now(); } k.m = Math.max(k.m, m); } else { k.s = Math.max(0, Math.min(k.s || 0, 3) - 2); k.t = now(); k.m = Math.max(1, k.m); } store(); }
 
 // ---------- 圖與聲音
 export const pic = e => e.hero ? `<i class="pic item" style="background-image:url(art/${e.cast}/item.webp)"></i>` : `<i class="pic" style="background-image:url(art/${e.id}/icons.webp);background-position:${e.i % 5 * 25}% ${(e.i / 5 | 0) * 100}%"></i>`;

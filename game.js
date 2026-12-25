@@ -1,18 +1,18 @@
-import { PLACES, CONFUSE, LEVELS } from './content.js';
-import { createEngine, Y } from './engine.js';
-import { createStage } from './stage.js';
-import { createMap } from './map.js';
-import { createBook } from './book.js';
-import * as L from './lexicon.js';
-import * as A from './audio.js';
+import { PLACES, CONFUSE, LEVELS } from './content.js?v=20261225';
+import { createEngine, Y } from './engine.js?v=20261225';
+import { createStage } from './stage.js?v=20261225';
+import { createMap } from './map.js?v=20261225';
+import { createBook } from './book.js?v=20261225';
+import * as L from './lexicon.js?v=20261225';
+import * as A from './audio.js?v=20261225';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 const { save, store, know, pic, order } = L;
-const G = { phase: 'title', world: 'stage', paused: false, lock: true, mode: matchMedia('(hover:none) and (pointer:coarse)').matches ? 'touch' : 'keys', place: 'tea', plan: [], step: 0, hearts: 3, charge: 0, combo: 0, best: 0, hints: 0, eaten: 0, ink: 0, idle: 0, hint: 0, asked: false, bad: 0, helped: false, gifted: 0, dodged: 0, set: null, main: null };
+const G = { phase: 'title', world: 'stage', paused: false, lock: true, mode: matchMedia('(hover:none) and (pointer:coarse)').matches ? 'touch' : 'keys', place: 'tea', plan: [], step: 0, hearts: 3, charge: 0, combo: 0, best: 0, hints: 0, eaten: 0, ink: 0, idle: 0, hint: 0, asked: false, bad: 0, helped: false, gifted: 0, dodged: 0, set: null, main: null, clock: 0, firstRewardAt: null, firstRescueAt: null };
 let E, S, M, book, manual = false, last = 0, size = { w: 0, h: 0, p: true, z: 1 };
-const lv = () => LEVELS[save.level], P = () => L.place(G.place), done = () => L.rescued(), need = () => G.set?.slots[G.set.i]?.ch, say = (w, slow) => A.say(G.place, L.clip(G.place, w + (slow ? '~' : '')) || L.clip(G.place, w));
+const lv = () => LEVELS[save.level], P = () => L.place(G.place), done = () => L.rescued(), need = () => G.set?.slots[G.set.i]?.ch, say = (w, slow) => (G.heard = w, G.says = (G.says || 0) + 1, A.say(G.place, L.clip(G.place, w + (slow ? '~' : '')) || L.clip(G.place, w)));
 const nextPlace = () => order().find(id => !done().includes(id));
 
 // ---------- 介面
@@ -23,13 +23,14 @@ const sprite = ch => { const i = ch.charCodeAt(0) - 65; return `background-posit
 const again = (el, c) => { if (!el) return; el.classList.remove(c); void el.offsetWidth; el.classList.add(c); };
 let toastT = 0; const toast = (t, s = 4.5) => { const e = $('#toast'); e.classList.toggle('on', !!t); if (t) { e.innerHTML = t; toastT = s; } };
 
-function drawSlots() { $('#slots').innerHTML = G.set.slots.map(s => `<div class="slot"><i style="${sprite(s.ch)}"></i></div>`).join(''); fitSlots(); paintSlots(); }
+function drawSlots() { $('#slots').innerHTML = G.set.slots.map((s, i) => `<div class="slot" style="--i:${i}"><i style="${sprite(s.ch)}"></i><s></s></div>`).join(''); fitSlots(); paintSlots(); }
 function paintSlots() {
-  $$('#slots .slot').forEach((el, i) => { const s = G.set.slots[i]; if (!s) return; el.classList.toggle('lit', s.lit); el.classList.toggle('show', s.show && !s.lit); el.classList.toggle('now', !G.lock && i === G.set.i); });
+  $$('#slots .slot').forEach((el, i) => { const s = G.set.slots[i]; if (!s) return; el.classList.toggle('lit', s.lit); el.classList.toggle('show', s.show && !s.lit); const now = !G.lock && i === G.set.i; el.classList.toggle('now', now); el.classList.toggle('ghost', now && !s.show && G.hint >= 3); });
   $('#slots').setAttribute('aria-label', G.set.slots.map(s => s.lit || s.show ? s.ch : '空格').join(' '));
 }
 function drawCookies() {
-  const s = G.set, box = $('#cookies'); let list = [];
+  const s = G.set, box = $('#cookies'), home = G.mode === 'touch' || size.p ? $('#mid') : $('#clue'); let list = [];   // 用鍵盤玩的時候，提示的餅乾也放在格子下面
+  if (box.parentElement !== home) { home.append(box); box.dataset.key = ''; }
   if (s && !G.lock) {
     if (G.mode === 'touch' || size.p) list = s.kind === 'recall' && G.hint >= 2 ? pick(need()) : s.kind === 'fill' ? pick(need()) : s.tiles;
     else if (G.hint >= 2) list = s.kind === 'dodge' ? s.tiles : pick(need());
@@ -39,6 +40,18 @@ function drawCookies() {
   else if (box.dataset.key !== key) { box.dataset.key = key; box.style.visibility = 'visible'; box.innerHTML = list.map((c, n) => `<button class="ck" data-l="${c}" aria-label="${c}" style="--n:${n}"><i style="${sprite(c)}"></i></button>`).join(''); fitCookies(); }
   $$('.ck').forEach(b => b.classList.toggle('glow', !G.lock && G.hint >= 3 && b.dataset.l === need()));
 }
+// ---------- 線索：圖、聲音、中文都貼在格子正下方，眼睛不用上下跑。先聽，中文最後才出來
+const EAR = '<svg viewBox="0 0 24 24"><path d="M3 9.500v5h3.500l5 4v-13l-5 4z"/><path d="M15 9a4.200 4.200 0 0 1 0 6M17.600 6.400a8 8 0 0 1 0 11.200" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg>';
+function clue() {
+  const s = G.set, dodge = s.kind === 'dodge', art = dodge || s.hero && save.tier > 1 ? '' : pic(s.step); s.told = dodge;
+  $('#ear').innerHTML = (art && `<span>${art}</span>`) + EAR; $('#clue').className = (s.hero ? 'who' : '') + (dodge ? ' told' : ''); $('#tag').textContent = dodge ? s.zh : s.hero ? save.tier === 1 ? '牠的名字' : '牠忘記的字' : '聽聽看';
+}
+function tell() { const s = G.set; if (!s || s.told) return; s.told = true; $('#tag').textContent = s.zh; $('#clue').classList.add('told'); again($('#tag'), 'pop'); }
+function peek(s) {                                    // 要補字、要自己拼之前先看一眼，接著風把字母吹走。已經很熟的字和挑戰節奏不給看
+  if (!['fill', 'recall'].includes(s.kind) || save.level === 'brave' || know(s.word).m >= 3) return; const open = $$('#slots .slot').filter((_, i) => !s.slots[i].show); open.forEach(e => e.classList.add('peek')); s.peek = open; G.idle = -1.6;
+  S.after(1.6, () => blow(s));
+}
+function blow(s) { if (!s?.peek) return; const o = s.peek; s.peek = null; if (G.set !== s) return; A.sfx('gust'); o.forEach(e => { e.classList.remove('peek'); e.classList.add('blow'); }); S.after(.8, () => o.forEach(e => e.classList.remove('blow'))); }
 const picks = new Map();
 function pick(ch) {                                   // 三選一：正確答案加兩個長得像或聽起來像的字母
   const k = G.set.i; if (!picks.has(k)) picks.set(k, shuffle([ch, ...CONFUSE[ch].slice(0, 2)])); return picks.get(k);
@@ -56,13 +69,13 @@ function combo() { const e = $('#combo'); e.textContent = G.combo + ' 連擊'; e
 function fit() {
   const w = innerWidth, h = innerHeight, p = h > w * .92; size = { w, h, p }; document.body.classList.toggle('p', p); document.body.classList.toggle('l', !p); document.body.classList.toggle('map', G.world === 'map');
   const panel = $('#panel'), z = Math.min(1.5, Math.max(1, p ? Math.min(w / 390, h / 844) : h / 760)), ph = p ? Math.min(620, Math.max(292, h * .41)) : 0; size.z = z; document.body.style.setProperty('--z', z); panel.style.height = p ? ph / z + 'px' : ''; const notch = parseFloat(getComputedStyle($('#hud')).top) - 12 || 0, sh = p ? h - ph + 30 : h;
-  size.top = sh; if (S) { const k = w + 'x' + h; if (fit.k !== k) { fit.k = k; E.size(w, h); S.layout(w, h, p, sh, p ? 166 * z + notch : (h < 480 ? 74 : 104) * z); M?.layout(w, h, p, ph); M?.settle(); } book?.fit(); }
+  size.top = sh; if (S) { const k = w + 'x' + h; if (fit.k !== k) { fit.k = k; E.size(w, h); S.layout(w, h, p, sh, p ? (h < 700 ? 186 : 214) * z + notch : (h < 480 ? 74 : 104) * z); M?.layout(w, h, p, ph); M?.settle(); } book?.fit(); }
   const lg = p ? Math.min(64 * z, w * .148, sh * .12) : Math.min(120, h * .125); $('#logo').style.cssText = `--l:${lg}px;top:${p ? notch + sh * .07 : h * (h < 480 ? .03 : .07)}px`;
   $('#word').style.top = p ? `calc(${66 * z}px + var(--st))` : Math.max(10, h * .055) + 'px'; fitSlots(); fitCookies();
 }
 function fitSlots() { const n = G.set?.slots.length || 6; $('#word').style.setProperty('--s', (size.p ? Math.min(62 * size.z, (size.w - 58) / n / 1.08) : Math.min(130, size.h * .145, (size.w - 440) / n / 1.08)) + 'px'); }
 function fitCookies() {
-  const box = $('#cookies'), n = box.childElementCount; if (!n) return; const p = size.p, rows = p && n > 4 ? 2 : 1, cols = Math.ceil(n / rows), g = p ? 10 : 8;
+  const box = $('#cookies'), n = box.childElementCount; if (!n) return; if (box.parentElement.id === 'clue') { box.style.cssText += `;--k:${n > 5 ? 46 : 56}px;--g:6px;grid-template-columns:repeat(${n},auto)`; return; } const p = size.p, rows = p && n > 4 ? 2 : 1, cols = Math.ceil(n / rows), g = p ? 10 : 8;
   const room = p ? parseFloat($('#panel').style.height) - 20 - 16 - 50 - 64 - 26 : size.h < 480 ? 54 : 78; const k = Math.min(p ? 108 : 78, (size.w / size.z - (p ? 48 : 330) - g * (cols - 1)) / cols, room / rows - (rows > 1 ? g / 2 : 0));
   box.style.cssText += `;--k:${Math.max(44, k)}px;--g:${g}px;grid-template-columns:repeat(${cols},auto)`;
 }
@@ -128,7 +141,7 @@ function talk(kind) {
   else if (!met.length) line = '我肚子好空……<br>去霧裡找幾個字回來，好不好？';
   else if (n && chatN % 3 !== 2) { chatN++; line = n > 3 ? `有 <b>${n} 個字</b>快要忘記了。<br>趁還記得，餵我吃掉吧！` : `<b>${n} 個字</b>快要忘記了，陪我複習一下？`; }
   else if (all && t < 3 && chatN % 2) { chatN++; line = `這裡的霧都散了。<br>要不要去<b>${L.TIERS[t + 1].land}</b>看看？`; }
-  else line = pickOne([`<span lang="en">${e.ex}</span><br>嘿嘿，我也會說！`, `我最喜歡吃 <b lang="en">${e.w.toLowerCase()}</b> 了，<br>就是「${e.zh}」！`, `你已經找到 <b>${met.length} 個字</b>了，<br>單字本越來越厚了呢。`]);
+  else line = pickOne([`<span lang="en">${e.ex}</span><br>嘿嘿，我也會說！`, `我最喜歡吃 <b lang="en">${e.w.toLowerCase()}</b> 了，<br>就是「${e.zh}」！`, `你已經找到 <b>${met.length} 個字</b>了，<br>單字本越來越厚了呢。`, ...(L.recall().n >= 5 ? [`隔天再問，你還記得<br><b>${L.recall().ok} / ${L.recall().n}</b> 個字呢。`] : [])]);
   $('#say p').innerHTML = line; $('#opts').innerHTML = opts.map((k, i) => `<button class="${i ? 'alt' : 'alt main'}" data-o="${k}">${O[k][0]}</button>`).join(''); $('#opts').dataset.n = opts.length; talk.O = O;
   const m = $('#bust .momo'); m.dataset.f = kind === 'fed' ? 'eat' : 'wow'; clearTimeout(talk.t); talk.t = setTimeout(() => m.dataset.f = '', 1100); again(m, 'chomp'); A.sfx('hint'); M.greet(); M.view.mode = 'talk'; view('talk');
 }
@@ -154,50 +167,49 @@ function makeSet(step) {                              // 先缺最容易拼錯�
   return { kind, word, zh, hero, slots, tiles, i: -1, step };
 }
 const TEXT = {
-  learn: { touch: '照著上面的字，<b>依序點餅乾</b>。', keys: '照著上面的字，<b>直接打鍵盤</b>。' }, fill: { touch: '有字母不見了，<b>補上缺的餅乾</b>。', keys: '有字母不見了，<b>打出缺的字母</b>。' }, recall: '最後一次，<b>你來想</b>。<br>忘記了就點我。', recall2: '這次<b>你來想</b>。<br>忘記了就點我。',
+  learn: { touch: '聽聽看，再<b>照著上面點餅乾</b>。', keys: '聽聽看，再<b>照著上面打鍵盤</b>。' }, fill: { touch: '風吹走了字母，<b>把缺的補回去</b>。', keys: '風吹走了字母，<b>把缺的打回去</b>。' }, peek: '記得剛剛的樣子嗎？<br><b>把它拼回來</b>。', recall: '這次<b>你來想</b>。<br>忘記了就點我。',
 };
-function words(s) {                                   // 圖、中文，補字與自己拼的時候給一句有缺口的例句
-  const e = s.step; if (s.hero && save.tier === 1) return s.kind === 'recall' && e.third < 3 ? TEXT.recall2 : TEXT[s.kind];
-  const p = s.hero ? '' : pic(e), f = t => `${p}<span class="t"><b>${s.zh}</b>${s.kind === 'learn' ? '<br>' + t : ` <small lang="en">${e.pos}</small><br><q lang="en">${L.gap(e)}</q>`}</span>`; return { touch: f('照著點出來。'), keys: f('照著打出來。') };
-}
+const words = s => TEXT[s.kind === 'recall' && s.peek ? 'peek' : s.kind];
 function begin(step) {                                // 換上新的一題
-  G.set = makeSet(step); if (step.kind !== 'dodge') { G.main = G.set; G.bad = 0; G.helped = false; G.gifted = 0; } picks.clear(); G.hint = 0; G.asked = false; G.idle = 0; G.lock = false; drawSlots(); $('#word').classList.remove('off-stage'); advance(true);
+  G.set = makeSet(step); if (step.kind !== 'dodge') { G.main = G.set; G.bad = 0; G.helped = false; G.gifted = 0; } picks.clear(); G.hint = 0; G.asked = false; G.idle = 0; G.miss = 0; G.lock = false; drawSlots(); clue(); $('#word').classList.remove('off-stage'); advance(true); if (step.kind !== 'dodge') peek(G.set);
 }
 function advance(first) {                             // 移到下一個空格；已給的字母自動連發
   const s = G.set; let n = 0; s.i++;
-  while (s.slots[s.i]?.given) { const i = s.i++; n++; S.after(.09 * n, () => { if (G.set !== s) return; s.slots[i].lit = true; paintSlots(); again($$('.slot')[i], 'pop'); A.sfx('cast', i); S.cast(s.slots[i].ch, 2, () => A.sfx('hit', i)); }); }
-  G.idle = 0; G.asked = false; G.hint = first ? 0 : Math.min(G.hint, 1);
+  while (s.slots[s.i]?.given) { const i = s.i++; n++; S.after(.09 * n, () => { if (G.set !== s) return; s.slots[i].lit = true; paintSlots(); spark(i); A.sfx('cast', i); S.cast(s.slots[i].ch, 2, () => A.sfx('hit', i)); }); }
+  G.idle = 0; G.miss = 0; G.asked = false; G.hint = first ? 0 : Math.min(G.hint, 1);
   if (s.i >= s.slots.length) { G.lock = true; S.after(.42 + .09 * n, () => G.set === s && finish()); }
   paintSlots(); drawCookies();
 }
 
 // ---------- 輸入：鍵盤與餅乾走同一條路
 function press(ch, el) {
-  if (G.phase !== 'play' || G.paused || G.lock) return; const s = G.set, want = need(); G.idle = 0;
+  if (G.phase !== 'play' || G.paused || G.lock) return; const s = G.set, want = need(); G.idle = 0; blow(s);
   if (ch === want) return good(el);
   if (!el && s.slots.some(x => x.given && x.ch === ch)) { s.slots.forEach((x, i) => x.given && x.ch === ch && again($$('.slot')[i], 'nudge')); return; } // 打字的人習慣從頭打整個字，已給的字母不算錯
   G.bad++; G.combo = 0; combo(); again($$('.slot')[s.i], 'nudge'); A.sfx('wrong');
   let at; if (el) { const r = el.getBoundingClientRect(); at = [r.left + r.width / 2, Math.min(r.top, size.top)]; el.classList.add('gone'); setTimeout(() => el.classList.remove('gone'), 520); }
+  if (s.kind !== 'dodge') { const i = s.i, m = ++G.miss; S.after(.55, () => { if (G.set !== s || s.i !== i || G.lock || G.phase !== 'play') return; if (m === 1) say(s.word, true); else if (G.hint < 3) { G.hint = 2; hint(true); } }); }   // 錯一次再唸一遍，同一格錯兩次就讓字母浮出來
   S.bounce(ch, ...(at || [])); S.after(.4, () => { A.sfx('gulp'); G.eaten++; if (G.ink < 4) G.ink++; hud(); if (G.ink >= 4 && G.set?.kind !== 'dodge' && G.phase === 'play') S.after(.5, burp); });
 }
 function good(el, gift) {
-  const s = G.set, i = s.i, x = s.slots[i]; x.lit = x.show = true; if (!gift) { G.combo++; G.best = Math.max(G.best, G.combo); } combo(); again($$('.slot')[i], 'pop'); if (el) again(el, 'down'), setTimeout(() => el.classList.remove('down'), 110);
+  const s = G.set, i = s.i, x = s.slots[i]; x.lit = x.show = true; if (!gift) { G.combo++; G.best = Math.max(G.best, G.combo); } combo(); spark(i); if (el) again(el, 'down'), setTimeout(() => el.classList.remove('down'), 110);
   A.sfx('cast', i); G.charge = Math.max(0, G.charge - .035);
   if (s.kind === 'dodge') S.witch.kick(-2.4); else S.cast(x.ch, G.combo, () => A.sfx('hit', i));
   if (G.said !== s.text && s.text && s.kind !== 'dodge') line(s.text); advance();
 }
+function spark(i) { const e = $$('#slots .slot'); again(e[i], 'pop'); for (const k of [i - 1, i - 2]) if (e[k]?.classList.contains('lit')) again(e[k], k === i - 1 ? 'tick' : 'tock'); $('#slots').classList.toggle('hot', G.combo >= 5); }
 function burp() { if (G.ink < 4 || G.phase !== 'play') return; G.ink = 0; G.charge = 0; hud(); A.sfx('burp'); S.burp(); line('嗝！<br>墨水泡泡幫你擋一下。'); }
 
-// ---------- 四層提示：發音與中文 → 三選一 → 亮起 → 直接補上。開著提示時蓄力暫停
+// ---------- 四層提示：發音與中文 → 三選一 → 字母浮出來 → 直接補上。前三層放著不動也會自己來。開著提示時蓄力暫停
 function hint(auto) {
   if (G.phase !== 'play' || G.paused || G.lock) return; const s = G.set, easy = s.kind === 'learn' || s.kind === 'dodge'; let to = G.hint + 1;
   if (easy) to = G.hint < 3 ? 3 : 4; else if (to === 2 && (G.mode === 'touch' || size.p) && s.kind === 'fill') to = 3;
-  if (auto && to > 3) return; G.hint = to; G.asked = true; G.idle = 0; if (!auto) { G.hints++; G.combo = to === 4 ? 0 : G.combo; combo(); } if (!easy) G.helped = true;
+  if (auto && to > 3) return; G.hint = to; G.asked = true; G.idle = 0; if (!auto) { G.hints++; G.combo = to === 4 ? 0 : G.combo; combo(); } if (!easy && to > 1) G.helped = true;
   S.momo.show(S.OF.wow, .5); S.momo.kick(5); A.sfx('hint');
-  const k = need(); if (to === 1) { S.after(.2, () => say(s.word, true)); line(`這是「${s.zh}」，<b lang="en">${s.word.toLowerCase()}</b>。`); }
-  else if (to === 2) line('是這三塊其中一塊。'); else if (to === 3) { if (!auto || s.kind !== 'learn') say(s.word); line(G.mode === 'touch' ? '發光的那一塊！' : `下一個按 <b lang="en">${k}</b>。`); }
+  const k = need(); blow(s); if (to === 1) { S.after(.2, () => say(s.word, true)); tell(); line(`<span class="t">這樣用：<br><q lang="en">${L.gap(s.step)}</q></span>`); }
+  else if (to === 2) line(G.mode === 'touch' || size.p ? '是這三塊其中一塊。' : '是上面這三塊其中一塊。'); else if (to === 3) { if (!auto || s.kind !== 'learn') say(s.word); line(G.mode === 'touch' ? '發光的那一塊！' : `下一個按 <b lang="en">${k}</b>。`); }
   else { G.gifted++; line('交給我，啵！'); S.momo.show(S.OF.eat, .6); drawCookies(); return good(null, true); }
-  drawCookies();
+  paintSlots(); drawCookies();
 }
 
 // ---------- 戰鬥流程
@@ -212,15 +224,15 @@ function intro(keep) {
   S.after(.6, () => { S.enter(); }); S.after(1.02, () => A.sfx('land')); S.after(3.1, next);
 }
 function next() {                                     // 下一題
-  G.step++; const st = G.plan[G.step]; G.phase = 'play'; begin(st); G.set.text = words(G.set); line(G.set.text); if (st.kind === 'learn') S.after(.35, () => say(st.word));
+  G.step++; const st = G.plan[G.step]; G.phase = 'play'; begin(st); G.set.text = words(G.set); line(G.set.text); S.after(.35, () => say(st.word));
 }
 function finish() {
-  const s = G.set; if (s.kind === 'dodge') return dodged(); G.done = G.step + 1; hud(); G.charge = 0; say(s.word); L.learned(s.word, G.gifted ? 1 : { learn: 1, fill: 2, recall: 3 }[s.kind], !G.helped && G.bad < 2);
+  const s = G.set; if (s.kind === 'dodge') return dodged(); G.done = G.step + 1; hud(); G.charge = 0; say(s.word); tell(); $$('#slots .slot').forEach(e => again(e, 'wave')); L.learned(s.word, G.gifted ? 1 : { learn: 1, fill: 2, recall: 3 }[s.kind], !G.helped && G.bad < 2);
   const last = G.step === G.plan.length - 1, forced = G.step === G.plan.length - 2 && !G.dodged; G.phase = 'turn';
-  if (last) return S.after(.5, transform);
+  if (last) return S.after(1, transform);
   if (s.hero) { A.sfx('layer'); S.layer(s.step.third / 3); A.mood.warm = s.step.third * .3; line(s.step.third === 1 ? '牠好像想起一點了！' : '再一次，牠就能想起來了。'); }
-  else { A.sfx('gift'); S.giveWord(s.step.icon); line(`${pic(s.step)}<span class="t"><b lang="en">${s.word}</b><br>${s.zh}，送給你！</span>`); }
-  S.after(1.05, () => $('#word').classList.add('off-stage')); S.after(1.8, () => forced ? attack(next) : next());
+  else { G.firstRewardAt ??= G.clock; A.sfx('gift'); S.giveWord(s.step.icon); line('送給你！'); }
+  S.after(1.55, () => $('#word').classList.add('off-stage')); S.after(2.2, () => forced ? attack(next) : next());
 }
 let resumeTo = null; const pace = w => 1 + (w.length - 3) * .18;
 function attack(then) {                               // 蓄力完成：球過來了
@@ -235,14 +247,14 @@ function caught() {
 }
 function after(t) {
   S.after(t - .35, () => $('#word').classList.add('off-stage'));
-  S.after(t, () => { const go = resumeTo; resumeTo = null; if (go) return go(); G.phase = 'play'; G.set = G.main; G.hint = 0; G.asked = false; G.idle = 0; G.lock = false; drawSlots(); $('#word').classList.remove('off-stage'); line(G.set.text); drawCookies(); });
+  S.after(t, () => { const go = resumeTo; resumeTo = null; if (go) return go(); G.phase = 'play'; G.set = G.main; G.hint = 0; G.asked = false; G.idle = 0; G.miss = 0; G.lock = false; drawSlots(); clue(); $('#word').classList.remove('off-stage'); line(G.set.text); drawCookies(); say(G.set.word); });
 }
 function transform() {
   G.phase = 'transform'; const w = P().hero.word, at = $$('.slot').map(e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); $('#word').classList.add('off-stage'); $('#hud').classList.add('off-stage'); $('#cookies').innerHTML = ''; $('#cookies').dataset.key = ''; line('牠想起來了！'); $('#panel').classList.add('away'); A.mood.on = false;
   S.transform(w, { gather: () => A.sfx('gather'), bloom: () => A.sfx('bloom'), land: () => A.sfx('clink'), done: () => { A.sfx('fanfare'); S.after(.5, () => say(w)); S.after(1.1, won); } }, at);
 }
 function won() {
-  const p = P(), id = G.place; $('#name strong').style.setProperty('--n', p.hero.word.length); G.phase = 'won'; G.gain = !done().includes(id); if (G.gain) done().push(id); store(); A.mood.on = true; A.mood.warm = 1; S.showcase();
+  const p = P(), id = G.place; $('#name strong').style.setProperty('--n', p.hero.word.length); G.phase = 'won'; G.firstRescueAt ??= G.clock; G.gain = !done().includes(id); if (G.gain) done().push(id); store(); A.mood.on = true; A.mood.warm = 1; S.showcase();
   $('#name').classList.toggle('long', p.hero.word.length > 6); $('#name strong').textContent = p.hero.word; $('#name em').textContent = p.hero.zh; $('#story').textContent = `最高 ${G.best} 連擊，請墨墨幫忙 ${G.hints} 次`;
   $('#got').innerHTML = G.plan.filter(s => !s.hero).map(s => `<button class="w-card on" data-w="${s.word}" aria-label="${s.word} ${s.zh}">${pic(s)}<strong lang="en">${s.word}</strong>${L.dots(L.level(s.word))}</button>`).join(''); view('won');
 }
@@ -254,7 +266,7 @@ function pause(on) {
 
 // ---------- 每一幀
 function update(dt) {
-  if (book.on) return;
+  if (book.on) return; G.clock += dt;
   E.veil.update(dt); if (toastT > 0 && (toastT -= dt) <= 0) toast('');
   if (G.world === 'map') { M.update(dt); return; }
   S.mode.charge = G.charge; S.update(dt); if (G.phase !== 'play' || G.lock) return; const s = G.set; G.idle += dt;
@@ -262,9 +274,10 @@ function update(dt) {
     const stop = G.hint >= 3 || s.teach && s.t / s.total > .55; if (stop && s.teach && G.hint < 3 && G.idle > 1.2) { G.hint = 3; drawCookies(); line(G.mode === 'touch' ? '別急，球會等你。<br>點 <b>發光的那一塊</b>。' : `別急，球會等你。<br>下一個按 <b lang="en">${need()}</b>。`); }
     if (!stop) s.t += dt; S.rollYarn(Math.min(1, s.t / s.total)); if (s.t >= s.total) caught(); return;
   }
-  if (s.kind === 'learn') { if (G.idle > 6 && G.hint < 3) hint(true); }
+  const wait = save.level === 'brave' ? 2 : 1;          // 小朋友不會去按提示，所以放著不動就自己給
+  if (s.kind === 'learn') { if (G.idle > 3.2 && !s.told) { tell(); say(s.word, true); } if (G.idle > 6 && G.hint < 3) hint(true); }
   else {
-    if (G.idle > 7 && G.hint < 3) hint(true);
+    if (G.idle > (G.hint ? 5 : 3.2) * wait && G.hint < 3) hint(true);
     if (G.step > 0 && !G.asked && S.mode.bubble <= 0) G.charge += dt / (lv().charge[G.mode] * Math.max(1, s.word.length / 6)) * (G.idle > 4 ? .3 : 1); if (G.charge >= 1) attack(null);
   }
   $('#hint').classList.toggle('call', G.idle > 4 && G.hint < 3);
@@ -290,7 +303,7 @@ function wire() {
     if (e.code === 'Escape') { if (G.phase === 'map' && !G.paused && M.view.mode !== 'follow') closeCard(); else pause(!G.paused); e.preventDefault(); }
     if (e.code === 'Space' && G.phase === 'play' && !G.paused) { e.preventDefault(); if (!e.repeat) hint(); }
     if (G.phase === 'map' && !G.paused && /^Arrow(Left|Right)$/.test(e.code)) { const west = [...order()].sort((a, b) => PLACES[a].map.pin[0] - PLACES[b].map.pin[0]), i = west.indexOf(G.going || (M.view.target ?? save.at)), n = i < 0 ? (e.code === 'ArrowLeft' ? 1 : 2) : Math.min(4, Math.max(0, i + (e.code === 'ArrowLeft' ? -1 : 1))); e.preventDefault(); visit(west[n]); }
-    if (e.code === 'Enter' && free) { const b = G.paused ? '#resume' : { title: '#start', lost: '#retry', won: '#home', map: !$('#place').hidden ? '#fight' : !$('#talk').hidden ? '#opts button' : null }[G.phase]; if (b) $(b).click(); }
+    if (e.code === 'Enter' && free) { const b = G.paused ? '#resume' : { play: '#ear', title: '#start', lost: '#retry', won: '#home', map: !$('#place').hidden ? '#fight' : !$('#talk').hidden ? '#opts button' : null }[G.phase]; if (b) $(b).click(); }
   });
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch') setMode('touch'); });
   $('#cookies').addEventListener('pointerdown', e => { const b = e.target.closest('.ck'); if (b) { e.preventDefault(); press(b.dataset.l, b); } });
@@ -309,7 +322,7 @@ function wire() {
   $('#bank').onclick = e => { const b = e.target.closest('.w-card'); if (b) sayCard(b, $('#about')); }; $('#got').onclick = e => { const b = e.target.closest('.w-card'); if (b) sayCard(b, $('#story')); };
   addEventListener('click', e => { const b = e.target.closest('button'); if (b && e.detail) b.blur(); });
   document.addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('gesturestart', e => e.preventDefault());
-  $('#start').onclick = () => { A.unlock(); A.sfx('tap'); openMap(save.at); }; $('#hint').onclick = () => hint(false); $('#pause').onclick = () => pause(true); $('#resume').onclick = () => pause(false);
+  $('#start').onclick = () => { G.clock = 0; G.firstRewardAt = G.firstRescueAt = null; A.unlock(); A.sfx('tap'); openMap(save.at); }; $('#hint').onclick = () => hint(false); $('#ear').onclick = () => { if (G.set && G.phase === 'play' && !G.paused) { A.unlock(); say(G.set.word); again($('#ear'), 'ping'); } }; $('#pause').onclick = () => pause(true); $('#resume').onclick = () => pause(false);
   const unpause = () => { G.paused = false; A.hush(false); $('#hud').style.opacity = ''; $('#pins').style.opacity = ''; S.dim(0); M.dim(0); };
   $('#again').onclick = () => { unpause(); intro(G.plan.filter(s => !s.hero).map(s => s.word)); }; $('#exit').onclick = () => { const map = G.world === 'map'; unpause(); if (map) { G.phase = 'moving'; $('#hud').classList.add('off-stage'); view(null); A.sfx('veil'); E.veil.go(async () => { await S.setPlace(L.tier().title, L.tier()); home(); S.settle(); }); } else openMap(G.place); };
   const retry = () => { A.sfx('tap'); intro(G.plan.filter(s => !s.hero).map(s => s.word)); }; $('#retry').onclick = retry; $('#soften').onclick = () => { save.level = 'easy'; store(); note(); retry(); };
@@ -328,7 +341,7 @@ async function boot() {
   window.__game = {
     manual: v => { manual = v; }, step: sec => { for (let i = 0, n = Math.round(sec * 60); i < n; i++) if (!G.paused) update(1 / 60); render(); },
     maps: () => ({ name: L.tier().land, nodes: order().map(id => PLACES[id].map.node) }),
-    state: () => ({ phase: G.paused ? 'paused' : G.phase, world: G.world, place: G.place, step: G.step, plan: G.plan.map(s => s.word + ':' + s.kind).join(' '), kind: G.set?.kind, hero: !!G.set?.hero, need: G.phase === 'play' && !G.lock ? need() : null, slots: G.set?.slots.map(s => s.lit ? s.ch : s.show ? s.ch.toLowerCase() : '_').join(''), hearts: G.hearts, charge: +G.charge.toFixed(3), score: G.best, combo: G.combo, hint: G.hint, hints: G.hints, eaten: G.eaten, ink: G.ink, mode: G.mode, cookies: $$('.ck').map(b => b.dataset.l).join(''), hopT: G.set?.t, dawn: +S.mode.dawn.toFixed(2), level: save.level, tier: save.tier, unlocked: save.open, due: L.due().length, met: L.met().length, book: book.info(), rescued: done().join(' '), at: M.at(), walking: M.walking(), cam: M.view.mode, open: M.open().join(''), veil: E.veil.k, ...(G.world === 'map' ? M : S).info() }),
+    state: () => ({ phase: G.paused ? 'paused' : G.phase, world: G.world, place: G.place, step: G.step, plan: G.plan.map(s => s.word + ':' + s.kind).join(' '), kind: G.set?.kind, hero: !!G.set?.hero, need: G.phase === 'play' && !G.lock ? need() : null, slots: G.set?.slots.map(s => s.lit ? s.ch : s.show ? s.ch.toLowerCase() : '_').join(''), firstRewardAt: G.firstRewardAt, firstRescueAt: G.firstRescueAt, recall: { ...L.recall() }, told: !!G.set?.told, peek: !!G.set?.peek, heard: G.heard, says: G.says, hearts: G.hearts, charge: +G.charge.toFixed(3), score: G.best, combo: G.combo, hint: G.hint, hints: G.hints, eaten: G.eaten, ink: G.ink, mode: G.mode, cookies: $$('.ck').map(b => b.dataset.l).join(''), hopT: G.set?.t, dawn: +S.mode.dawn.toFixed(2), level: save.level, tier: save.tier, unlocked: save.open, due: L.due().length, met: L.met().length, book: book.info(), rescued: done().join(' '), at: M.at(), walking: M.walking(), cam: M.view.mode, open: M.open().join(''), veil: E.veil.k, ...(G.world === 'map' ? M : S).info() }),
     later: ms => { L.clock.skew += ms; if (G.world === 'map') paintPins(); }, momo: () => M.momoAt(),
     warp: n => { const [a, b] = n.split(':'); if (a === 'battle') { G.place = b; battle(b); } if (a === 'step') { G.set = null; S.reset(.2, .5); G.step = +b - 1; next(); } if (a === 'attack') G.charge = 1; if (a === 'map') openMap(b || null); },
   };

@@ -1,7 +1,7 @@
 // 單字本與「餵墨墨吃字」複習。兩個都是蓋在地圖上的整頁介面，自己管自己的輸入。
-import { PLACES, CONFUSE } from './content.js';
-import * as L from './lexicon.js';
-import * as A from './audio.js';
+import { PLACES, CONFUSE } from './content.js?v=20261225';
+import * as L from './lexicon.js?v=20261225';
+import * as A from './audio.js?v=20261225';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -45,7 +45,7 @@ export function createBook({ onClose, onExam }) {
   const kindOf = e => { const { m, s = 0 } = L.know(e.w); return m >= 3 ? (s ? 'spell' : 'fill') : m === 2 || s >= 2 ? (s >= 3 ? 'spell' : 'fill') : s === 1 ? 'listen' : 'pick'; };
   function feed(words, { exam = 0, back = null } = {}) {
     const EX = ['listen', 'pick', 'fill', 'spell', 'listen', 'fill', 'pick', 'spell', 'listen', 'spell'];
-    Object.assign(F, { q: words.map((e, i) => ({ e, kind: exam ? EX[i % 10] : kindOf(e) })), n: words.length, done: 0, right: 0, log: [], exam, back, cur: null }); show('feed'); $('#feed').classList.toggle('exam', !!exam); $('#feed').classList.remove('fin'); $('#mo').style.setProperty('--fat', 1); bar(); next();
+    Object.assign(F, { q: words.map((e, i) => ({ e, kind: exam ? EX[i % 10] : kindOf(e) })), n: words.length, done: 0, right: 0, log: [], exam, back, cur: null, asked: L.recall().n }); show('feed'); $('#feed').classList.toggle('exam', !!exam); $('#feed').classList.remove('fin'); $('#mo').style.setProperty('--fat', 1); bar(); next();
   }
   const bar = () => { $('#fbar').innerHTML = Array.from({ length: F.n }, (_, i) => `<i class="${F.log[i] ? F.log[i].ok ? 'ok' : 'no' : i === F.log.length ? 'at' : ''}"></i>`).join(''); };
   const tell = t => { $('#bubble').innerHTML = t; again($('#bubble'), 'pop'); }, face = (f, s) => { const m = $('#mo'); m.dataset.f = f; clearTimeout(face.t); face.t = setTimeout(() => m.dataset.f = '', s * 1000); };
@@ -86,9 +86,9 @@ export function createBook({ onClose, onExam }) {
     } else { face('wow', 1); again($('#mo'), 'no'); tell(`${F.exam ? '' : '沒關係，記住它就好。<br>'}<b lang="en">${low(e)}</b>　${e.zh}`); $('#give').hidden = false; $('#give').textContent = '記住了'; if (c.slots) { c.slots.forEach(s => s.lit = true); step(); } }
   }
   function end() {
-    const pass = F.exam && F.right >= 8, good = F.log.filter(x => x.ok).length, more = L.due().length; F.cur = null; $('#feed').classList.add('fin'); face(pass || !F.exam ? 'eat' : 'wow', 3); A.sfx(F.exam ? pass ? 'fanfare' : 'hint' : 'burp');
+    const r = L.recall(), night = !F.exam && r.n > F.asked ? `嗝！隔天還記得 <b>${r.ok} / ${r.n}</b> 個字${r.own ? `，<br>其中 ${r.own} 個是自己拼的` : ''}。` : '', pass = F.exam && F.right >= 8, good = F.log.filter(x => x.ok).length, more = L.due().length; F.cur = null; $('#feed').classList.add('fin'); face(pass || !F.exam ? 'eat' : 'wow', 3); A.sfx(F.exam ? pass ? 'fanfare' : 'hint' : 'burp');
     if (pass) { L.save.open = Math.max(L.save.open, F.exam); L.store(); }
-    tell(F.exam ? pass ? `答對 ${F.right} 題，<br><b>${L.TIERS[F.exam].name}</b>的門打開了！` : `答對 ${F.right} 題，還差一點點。<br>練習一下再來找我。` : good === F.log.length ? '嗝！全部都好好吃。' : '嗝！吃飽了，謝謝你。');
+    tell(F.exam ? pass ? `答對 ${F.right} 題，<br><b>${L.TIERS[F.exam].name}</b>的門打開了！` : `答對 ${F.right} 題，還差一點點。<br>練習一下再來找我。` : night || (good === F.log.length ? '嗝！全部都好好吃。' : '嗝！吃飽了，謝謝你。'));
     $('#qa').innerHTML = `<div class="menu">${F.log.map(({ e, ok }) => `<button class="cell on ${ok ? 'ok' : 'no'}" data-w="${e.w}" aria-label="${low(e)} ${e.zh}">${L.pic(e)}<span lang="en" style="--n:${e.w.length}">${low(e)}</span><em>${ok ? L.when(e.w).replace('複習', '') : '等一下再問'}</em></button>`).join('')}</div>
       <div class="row">${!F.exam && more ? `<button class="go" data-go="more">再餵 ${Math.min(8, more)} 個</button>` : pass ? `<button class="go" data-go="up">去${L.TIERS[F.exam].name}</button>` : '<button class="go" data-go="ok">好</button>'}${!F.exam ? '<button class="alt" data-go="book">看單字本</button>' : pass ? '<button class="alt" data-go="ok">先留在這裡</button>' : '<button class="alt" data-go="retry">再考一次</button>'}</div>`; fit();
   }
