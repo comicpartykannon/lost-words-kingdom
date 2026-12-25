@@ -1,7 +1,7 @@
 // 單字本與「餵墨墨吃字」複習。兩個都是蓋在地圖上的整頁介面，自己管自己的輸入。
-import { PLACES, CONFUSE } from './content.js?v=20261225';
-import * as L from './lexicon.js?v=20261225';
-import * as A from './audio.js?v=20261225';
+import { PLACES, CONFUSE } from './content.js?v=20261226';
+import * as L from './lexicon.js?v=20261226';
+import * as A from './audio.js?v=20261226';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -50,7 +50,7 @@ export function createBook({ onClose, onExam }) {
   const bar = () => { $('#fbar').innerHTML = Array.from({ length: F.n }, (_, i) => `<i class="${F.log[i] ? F.log[i].ok ? 'ok' : 'no' : i === F.log.length ? 'at' : ''}"></i>`).join(''); };
   const tell = t => { $('#bubble').innerHTML = t; again($('#bubble'), 'pop'); }, face = (f, s) => { const m = $('#mo'); m.dataset.f = f; clearTimeout(face.t); face.t = setTimeout(() => m.dataset.f = '', s * 1000); };
   function next() {
-    quiet(); const c = F.cur = F.q.shift(); if (!c) return end(); const { e, kind } = c; Object.assign(c, { miss: 0, over: false, i: 0 }); const ch = [...e.w], n = ch.length; $('#give').hidden = false; $('#give').textContent = '忘記了';
+    quiet(); $('#qa').classList.remove('over'); const c = F.cur = F.q.shift(); if (!c) return end(); const { e, kind } = c; Object.assign(c, { miss: 0, over: false, i: 0 }); const ch = [...e.w], n = ch.length; $('#give').hidden = false; $('#give').style.visibility = ''; $('#give').textContent = '忘記了';
     const head = `<div class="ask">${L.pic(e)}<div><b class="zh">${e.zh}</b> <i lang="en">${e.pos}</i><p lang="en">${L.gap(e)}</p></div></div>`;
     if (kind === 'pick' || kind === 'listen') {
       const pool = shuffle(L.ENTRIES.filter(x => x.tier === e.tier && x !== e && !x.hero && x.zh !== e.zh && (F.exam || Math.abs(x.w.length - e.w.length) < 4))), near = pool.filter(x => x.id === e.id); c.opts = shuffle([e, ...[...near.slice(0, 2), ...pool.filter(x => !near.includes(x))].slice(0, 3)]);
@@ -75,15 +75,22 @@ export function createBook({ onClose, onExam }) {
     if (!el && c.slots.some(x => x.given && x.l === l)) return;                  // 從頭打整個字的人，已給的字母不算錯
     c.miss++; A.sfx('wrong'); again($$('#qa .slot')[c.i], 'nudge'); again(el, 'gone'); if (el) setTimeout(() => el.classList.remove('gone'), 480); if (c.miss === 1) L.speak(c.e, '~'); step();
   }
+  function fill(c) {                                  // 拼好的字母飛進例句的空格，句子就完整了
+    const g = $('#qa .gap'); $('#qa').classList.add('over'); if (!g) return; const to = g.getBoundingClientRect(), row = $$('#qa .slot'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    if (!calm) row.forEach((s, i) => { const r = s.getBoundingClientRect(), f = document.createElement('i'), n = row.length; f.className = 'crumb'; f.style.cssText = `width:${r.width}px;height:${r.height}px;${sprite(c.slots[i].l)}`; $('#feed').append(f);
+      const x = to.left + to.width * (i + .5) / n - r.width / 2, y = to.top + to.height / 2 - r.height / 2; f.animate([{ transform: `translate(${r.left}px,${r.top}px)`, opacity: 0 }, { transform: `translate(${r.left}px,${r.top - r.height * .3}px) scale(1.08)`, opacity: 1, offset: .25 }, { transform: `translate(${x}px,${y}px) scale(.26)`, opacity: .9 }], { duration: 420, delay: i * 26, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'both' }).onfinish = () => f.remove(); setTimeout(() => f.remove(), 900); });
+    later(calm ? 0 : .36 + row.length * .026, () => { g.classList.add('on'); A.sfx('layer'); });
+  }
   function choose(i) { const c = F.cur; if (!c?.opts || c.over || !c.opts[i]) return; const b = $$('#qa .opt')[i], ok = c.opts[i] === c.e; b.classList.add(ok ? 'yes' : 'bad'); if (!ok) { A.sfx('wrong'); $$('#qa .opt').forEach((o, k) => c.opts[k] === c.e && o.classList.add('yes')); } judge(ok); }
   function giveUp() { const c = F.cur; if (!c || $('#feed').classList.contains('fin')) return; if (c.over) { A.sfx('tap'); return next(); } if (c.slots) { c.slots.forEach(s => s.lit = true); c.over = true; step(); } else $$('#qa .opt').forEach((o, k) => c.opts[k] === c.e && o.classList.add('yes')); A.sfx('hint'); judge(false); }
   function judge(ok) {
     const c = F.cur, { e, kind } = c; c.over = true; if (!c.again) { L.fed(e.w, ok, ok ? { pick: 1, listen: 1, fill: 2, spell: 3 }[kind] : 0); F.log.push({ e, ok }); if (ok) F.right++; if (!ok && !F.exam) F.q.push({ e, kind: kind === 'pick' || kind === 'listen' ? 'pick' : 'fill', again: true }); } bar(); L.speak(e);
+    // 單字和中文卡片上都有了，墨墨不重複；只有聽音題的畫面上沒有中文，才由牠說
     if (ok) {                                         // 字飛進墨墨嘴裡
-      $('#give').hidden = true; tell(`<b>${e.zh}</b>，好吃！`); const from = ($('#qa .opt.yes') || $('#qa .spell')).getBoundingClientRect(), to = $('#mo').getBoundingClientRect(), f = document.createElement('div'); f.className = 'fly'; f.innerHTML = L.pic(e); $('#feed').append(f);
-      const x0 = from.left + from.width / 2, y0 = from.top + from.height / 2, x1 = to.left + to.width * .70, y1 = to.top + to.height * .62; f.animate([{ transform: `translate(${x0}px,${y0}px) scale(1)` }, { transform: `translate(${(x0 + x1) / 2}px,${Math.min(y0, y1) - 60}px) scale(1.25) rotate(-12deg)`, offset: .5 }, { transform: `translate(${x1}px,${y1}px) scale(.25) rotate(20deg)` }], { duration: 520, easing: 'cubic-bezier(.4,0,.7,1)' }).onfinish = () => f.remove(); setTimeout(() => f.remove(), 700);
-      face('wow', .45); later(.5, () => { face('eat', .75); again($('#mo'), 'chomp'); A.sfx('munch', F.right); $('#mo').style.setProperty('--fat', Math.min(1.22, 1 + F.right * .022)); }); later(1.55, next);
-    } else { face('wow', 1); again($('#mo'), 'no'); tell(`${F.exam ? '' : '沒關係，記住它就好。<br>'}<b lang="en">${low(e)}</b>　${e.zh}`); $('#give').hidden = false; $('#give').textContent = '記住了'; if (c.slots) { c.slots.forEach(s => s.lit = true); step(); } }
+      $('#give').style.visibility = 'hidden'; tell(kind === 'listen' ? `<b>${e.zh}</b>，好吃！` : '好吃！'); const from = ($('#qa .opt.yes') || $('#qa .spell')).getBoundingClientRect(), to = $('#mo').getBoundingClientRect(), f = document.createElement('div'); f.className = 'fly'; f.innerHTML = L.pic(e); const wait = c.slots ? .75 : 0; if (wait) fill(c); later(wait, () => { $('#feed').append(f);
+      const x0 = from.left + from.width / 2, y0 = from.top + from.height / 2, x1 = to.left + to.width * .70, y1 = to.top + to.height * .62; f.animate([{ transform: `translate(${x0}px,${y0}px) scale(1)` }, { transform: `translate(${(x0 + x1) / 2}px,${Math.min(y0, y1) - 60}px) scale(1.25) rotate(-12deg)`, offset: .5 }, { transform: `translate(${x1}px,${y1}px) scale(.25) rotate(20deg)` }], { duration: 520, easing: 'cubic-bezier(.4,0,.7,1)' }).onfinish = () => f.remove(); setTimeout(() => f.remove(), 700); });
+      face('wow', .45 + wait); later(.5 + wait, () => { face('eat', .75); again($('#mo'), 'chomp'); A.sfx('munch', F.right); $('#mo').style.setProperty('--fat', Math.min(1.22, 1 + F.right * .022)); }); later(1.55 + wait, next);
+    } else { face('wow', 1); again($('#mo'), 'no'); tell('沒關係，記住它就好。' + (kind === 'listen' ? `<br><b lang="en">${low(e)}</b>　${e.zh}` : '')); $('#give').hidden = false; $('#give').textContent = '記住了'; if (c.slots) { c.slots.forEach(s => s.lit = true); step(); fill(c); later(1.5, () => F.cur === c && L.speak(e, '>')); } }
   }
   function end() {
     const r = L.recall(), night = !F.exam && r.n > F.asked ? `嗝！隔天還記得 <b>${r.ok} / ${r.n}</b> 個字${r.own ? `，<br>其中 ${r.own} 個是自己拼的` : ''}。` : '', pass = F.exam && F.right >= 8, good = F.log.filter(x => x.ok).length, more = L.due().length; F.cur = null; $('#feed').classList.add('fin'); face(pass || !F.exam ? 'eat' : 'wow', 3); A.sfx(F.exam ? pass ? 'fanfare' : 'hint' : 'burp');
@@ -96,7 +103,9 @@ export function createBook({ onClose, onExam }) {
 
   // ================= 版面與事件
   function fit() {
-    if (on !== 'feed') return; const c = F.cur, box = $('#qa'); if (!c?.slots || !box.clientWidth) return; const w = box.clientWidth - 4, short = innerHeight < 480, n = c.slots.length, t = $$('#qa .ck').length || 3, cols = t > 6 || t > 5 && w < 420 ? Math.ceil(t / 2) : t, g = 8;
+    if (on !== 'feed') return;
+    { const b = $('#belly'), z = parseFloat(getComputedStyle(b).zoom) || 1; if (document.body.classList.contains('p')) b.style.setProperty('--room', Math.max(78, (b.getBoundingClientRect().height / z - 116) * 345 / 417) + 'px'); else b.style.removeProperty('--room'); }   // 留位置給兩行的對話泡泡，剩下的才給墨墨
+    const c = F.cur, box = $('#qa'); if (!c?.slots || !box.clientWidth) return; const w = box.clientWidth - 4, short = innerHeight < 480, n = c.slots.length, t = $$('#qa .ck').length || 3, cols = t > 6 || t > 5 && w < 420 ? Math.ceil(t / 2) : t, g = 8;
     box.style.setProperty('--s', Math.min(short ? 40 : 60, w / n / 1.08) + 'px'); box.style.setProperty('--k', Math.max(44, Math.min(short ? 50 : t < 4 ? 88 : 70, (w - g * (cols - 1)) / cols)) + 'px'); const tl = $('#qa .tiles'); tl.style.gridTemplateColumns = `repeat(${cols},auto)`; tl.style.gap = g + 'px';
   }
   function key(e) {                                   // 開著的時候，所有按鍵都由這裡處理

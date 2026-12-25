@@ -1,8 +1,8 @@
 // 大地圖：沿著小路走、鏡頭跟隨、樹會擋住人、名字沒回來的地方蓋著霧。
-import { T, PW, PH, Y, lerp, clamp, R, MIST, NOISE, timeline, createWorld, DOT, STAR, LEAF, STEAM, RING, PAGE, PETAL, GOLD, CREAM } from './engine.js?v=20261225';
-import { PLACES, ORDERS } from './content.js?v=20261225';
-import { MAPS } from './maps.js?v=20261225';
-import { heroCell } from './stage.js?v=20261225';
+import { T, PW, PH, Y, lerp, clamp, R, MIST, NOISE, timeline, createWorld, DOT, STAR, LEAF, STEAM, RING, PAGE, PETAL, GOLD, CREAM } from './engine.js?v=20261226';
+import { PLACES, ORDERS } from './content.js?v=20261226';
+import { MAPS } from './maps.js?v=20261226';
+import { heroCell } from './stage.js?v=20261226';
 
 const smooth = pts => {                              // 折線變成圓滑、等距的點
   const o = [], n = pts.length; for (let i = 0; i < n - 1; i++) { const a = pts[Math.max(0, i - 1)], b = pts[i], c = pts[i + 1], d = pts[Math.min(n - 1, i + 2)], m = Math.max(2, Math.hypot(c[0] - b[0], c[1] - b[1]) / 5 | 0); for (let k = 0; k < m; k++) { const t = k / m, f = q => .5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t ** 3); o.push([f(0), f(1)]); } } o.push(pts[n - 1]); return o;

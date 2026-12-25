@@ -1,7 +1,7 @@
 // 單字與記憶：存檔、每個字學到哪裡、什麼時候該複習。
-import { PLACES, ORDERS } from './content.js?v=20261225';
-import { WORDS, TIERS } from './words.js?v=20261225';
-import * as A from './audio.js?v=20261225';
+import { PLACES, ORDERS } from './content.js?v=20261226';
+import { WORDS, TIERS } from './words.js?v=20261226';
+import * as A from './audio.js?v=20261226';
 
 const KEY = 'lostwords.v1', MIN = 6e4, DAY = 864e5;
 export const GAP = [10 * MIN, DAY, 3 * DAY, 7 * DAY, 16 * DAY, 35 * DAY];   // 每答對一次，隔更久才再問
@@ -53,5 +53,5 @@ export const voice = id => A.loadVoice(id, `art/${id}/voice.mp3`);
 export const clip = (id, key) => WORDS[id].voice[key];
 export const speak = (e, v = '') => { voice(e.id); return A.say(e.id, clip(e.id, e.w + v) || clip(e.id, e.w)); };   // v：空白＝正常、~＝慢速、>＝例句
 const hit = e => new RegExp('\\b' + e.w + '\\b', 'i');
-export const gap = e => e.ex.replace(hit(e), '<u class="gap"></u>'), mark = e => e.ex.replace(hit(e), '<b>$&</b>');
+export const gap = e => e.ex.replace(hit(e), '<u class="gap"><b>$&</b></u>'), mark = e => e.ex.replace(hit(e), '<b>$&</b>');
 export { TIERS };

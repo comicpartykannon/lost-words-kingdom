@@ -1,10 +1,10 @@
-import { PLACES, CONFUSE, LEVELS } from './content.js?v=20261225';
-import { createEngine, Y } from './engine.js?v=20261225';
-import { createStage } from './stage.js?v=20261225';
-import { createMap } from './map.js?v=20261225';
-import { createBook } from './book.js?v=20261225';
-import * as L from './lexicon.js?v=20261225';
-import * as A from './audio.js?v=20261225';
+import { PLACES, CONFUSE, LEVELS } from './content.js?v=20261226';
+import { createEngine, Y } from './engine.js?v=20261226';
+import { createStage } from './stage.js?v=20261226';
+import { createMap } from './map.js?v=20261226';
+import { createBook } from './book.js?v=20261226';
+import * as L from './lexicon.js?v=20261226';
+import * as A from './audio.js?v=20261226';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -206,7 +206,7 @@ function hint(auto) {
   if (easy) to = G.hint < 3 ? 3 : 4; else if (to === 2 && (G.mode === 'touch' || size.p) && s.kind === 'fill') to = 3;
   if (auto && to > 3) return; G.hint = to; G.asked = true; G.idle = 0; if (!auto) { G.hints++; G.combo = to === 4 ? 0 : G.combo; combo(); } if (!easy && to > 1) G.helped = true;
   S.momo.show(S.OF.wow, .5); S.momo.kick(5); A.sfx('hint');
-  const k = need(); blow(s); if (to === 1) { S.after(.2, () => say(s.word, true)); tell(); line(`<span class="t">這樣用：<br><q lang="en">${L.gap(s.step)}</q></span>`); }
+  const k = need(); blow(s); if (to === 1) { S.after(.2, () => say(s.word, true)); tell(); line(s.text = s.ex = `<span class="t">這樣用：<br><q lang="en">${L.gap(s.step)}</q></span>`); }
   else if (to === 2) line(G.mode === 'touch' || size.p ? '是這三塊其中一塊。' : '是上面這三塊其中一塊。'); else if (to === 3) { if (!auto || s.kind !== 'learn') say(s.word); line(G.mode === 'touch' ? '發光的那一塊！' : `下一個按 <b lang="en">${k}</b>。`); }
   else { G.gifted++; line('交給我，啵！'); S.momo.show(S.OF.eat, .6); drawCookies(); return good(null, true); }
   paintSlots(); drawCookies();
@@ -232,6 +232,7 @@ function finish() {
   if (last) return S.after(1, transform);
   if (s.hero) { A.sfx('layer'); S.layer(s.step.third / 3); A.mood.warm = s.step.third * .3; line(s.step.third === 1 ? '牠好像想起一點了！' : '再一次，牠就能想起來了。'); }
   else { G.firstRewardAt ??= G.clock; A.sfx('gift'); S.giveWord(s.step.icon); line('送給你！'); }
+  if (s.ex) { line(s.ex); $('#line .gap')?.classList.add('on'); }   // 看過例句的話，把拼好的字放回句子裡
   S.after(1.55, () => $('#word').classList.add('off-stage')); S.after(2.2, () => forced ? attack(next) : next());
 }
 let resumeTo = null; const pace = w => 1 + (w.length - 3) * .18;
